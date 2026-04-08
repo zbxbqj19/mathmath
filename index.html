@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>함수 시각화 도구</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=STIX+Two+Math&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #ffffff;
+    --surface: #f8f8f8;
+    --border: #e0e0e0;
+    --text: #1a1a1a;
+    --text-light: #666;
+    --blue: #1a56c4;
+    --blue-light: #e8effe;
+    --red: #e03030;
+    --purple: #7c3aed;
+    --green: #16a34a;
+    --axis: #333;
+    --grid: #e8e8e8;
+    --grid-major: #d0d0d0;
+    --zero-color: #7c3aed;
+    --vertex-color: #e03030;
+    --yint-color: #7c3aed;
+    --shadow: 0 2px 12px rgba(0,0,0,0.08);
+    --shadow-lg: 0 8px 32px rgba(0,0,0,0.12);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Noto Sans KR', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  header {
+    width: 100%;
+    padding: 20px 32px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: #fff;
+  }
+
+  .header-badge {
+    background: var(--blue);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    padding: 4px 10px;
+    border-radius: 4px;
+    text-transform: uppercase;
+  }
+
+  header h1 {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: -0.3px;
+  }
+
+  .mode-tabs {
+    margin-left: auto;
+    display: flex;
+    gap: 4px;
+    background: var(--surface);
+    padding: 4px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+
+  .mode-tab {
+    padding: 6px 16px;
+    border-radius: 6px;
+    border: none;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+    color: var(--text-light);
+    background: transparent;
+  }
+
+  .mode-tab.active {
+    background: #fff;
+    color: var(--blue);
+    box-shadow: var(--shadow);
+  }
+
+  .main {
+    display: flex;
+    width: 100%;
+    max-width: 1200px;
+    padding: 24px;
+    gap: 24px;
+    align-items: flex-start;
+  }
+
+  .controls {
+    width: 280px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .formula-display {
+    background: #fff;
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 20px;
+    text-align: center;
+    box-shadow: var(--shadow);
+  }
+
+  .formula-text {
+    font-family: 'STIX Two Math', serif;
+    font-size: 20px;
+    color: var(--blue);
+    line-height: 1.4;
+    letter-spacing: 0.3px;
+  }
+
+  .param-card {
+    background: #fff;
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+    box-shadow: var(--shadow);
+    transition: border-color 0.15s;
+  }
+
+  .param-card:focus-within { border-color: var(--blue); }
+
+  .param-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+
+  .param-label {
+    font-family: 'STIX Two Math', serif;
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .param-label span { color: var(--blue); }
+
+  .param-input {
+    width: 72px;
+    padding: 5px 8px;
+    border: 1.5px solid var(--border);
+    border-radius: 6px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px;
+    font-weight: 600;
+    text-align: center;
+    color: var(--blue);
+    background: var(--blue-light);
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  .param-input:focus { border-color: var(--blue); }
+
+  .slider-wrap { position: relative; }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(to right, var(--blue) var(--pct, 50%), var(--grid-major) var(--pct, 50%));
+    outline: none;
+    cursor: pointer;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #fff;
+    border: 2.5px solid var(--blue);
+    box-shadow: 0 2px 6px rgba(26,86,196,0.25);
+    cursor: grab;
+    transition: transform 0.1s;
+  }
+
+  input[type="range"]:active::-webkit-slider-thumb { transform: scale(1.2); cursor: grabbing; }
+
+  .slider-ticks {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 4px;
+    font-size: 10px;
+    color: var(--text-light);
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .param-hint {
+    font-size: 11px;
+    color: var(--text-light);
+    margin-top: 8px;
+    line-height: 1.5;
+  }
+
+  .info-panel {
+    background: #fff;
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+    box-shadow: var(--shadow);
+  }
+
+  .info-title {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--text-light);
+    margin-bottom: 10px;
+  }
+
+  .info-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .info-item {
+    background: var(--surface);
+    border-radius: 8px;
+    padding: 8px 10px;
+  }
+
+  .info-item-label {
+    font-size: 10px;
+    color: var(--text-light);
+    margin-bottom: 2px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+
+  .info-item-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .vertex-val { color: var(--vertex-color); }
+  .zero-val { color: var(--zero-color); }
+  .axis-val { color: var(--blue); }
+  .yint-val { color: var(--yint-color); }
+
+  .canvas-wrap {
+    flex: 1;
+    background: #fff;
+    border: 1.5px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: var(--shadow-lg);
+    position: relative;
+  }
+
+  /* 핵심: 캔버스는 CSS로 “보이는 크기”만 관리 */
+  canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .canvas-label {
+    position: absolute;
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: 'STIX Two Math', serif;
+    font-size: 15px;
+    color: var(--blue);
+    font-weight: 500;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+
+  .legend {
+    display: flex;
+    gap: 16px;
+    position: absolute;
+    top: 12px;
+    right: 14px;
+    background: rgba(255,255,255,0.92);
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    color: var(--text-light);
+    font-weight: 500;
+  }
+
+  .legend-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  footer {
+    padding: 16px;
+    font-size: 12px;
+    color: var(--text-light);
+    text-align: center;
+    border-top: 1px solid var(--border);
+    width: 100%;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-badge">Math</div>
+  <h1>함수 시각화 도구</h1>
+  <div class="mode-tabs">
+    <button class="mode-tab active" id="tab-quad" type="button">이차함수</button>
+    <button class="mode-tab" id="tab-lin" type="button">일차함수</button>
+  </div>
+</header>
+
+<div class="main">
+  <div class="controls">
+    <div class="formula-display">
+      <div class="formula-text" id="formula-text">f(x) = ax² + bx + c</div>
+    </div>
+
+    <div class="param-card" id="card-a">
+      <div class="param-header">
+        <div class="param-label"><span>a</span> = <span id="a-display">1</span></div>
+        <input class="param-input" type="number" id="a-num" value="1" step="0.1" min="-5" max="5">
+      </div>
+      <div class="slider-wrap">
+        <input type="range" id="a-slider" min="-5" max="5" step="0.1" value="1">
+      </div>
+      <div class="slider-ticks"><span>-5</span><span>0</span><span>5</span></div>
+      <div class="param-hint" id="a-hint">포물선의 방향과 폭을 결정합니다.</div>
+    </div>
+
+    <div class="param-card" id="card-b">
+      <div class="param-header">
+        <div class="param-label"><span>b</span> = <span id="b-display">0</span></div>
+        <input class="param-input" type="number" id="b-num" value="0" step="0.1" min="-5" max="5">
+      </div>
+      <div class="slider-wrap">
+        <input type="range" id="b-slider" min="-5" max="5" step="0.1" value="0">
+      </div>
+      <div class="slider-ticks"><span>-5</span><span>0</span><span>5</span></div>
+      <div class="param-hint">꼭짓점과 대칭축의 위치를 결정합니다.</div>
+    </div>
+
+    <div class="param-card" id="card-c">
+      <div class="param-header">
+        <div class="param-label"><span>c</span> = <span id="c-display">0</span></div>
+        <input class="param-input" type="number" id="c-num" value="0" step="0.1" min="-5" max="5">
+      </div>
+      <div class="slider-wrap">
+        <input type="range" id="c-slider" min="-5" max="5" step="0.1" value="0">
+      </div>
+      <div class="slider-ticks"><span>-5</span><span>0</span><span>5</span></div>
+      <div class="param-hint">y절편을 결정합니다 (포물선의 상하 이동).</div>
+    </div>
+
+    <div class="info-panel">
+      <div class="info-title">주요 특성</div>
+      <div class="info-grid">
+        <div class="info-item">
+          <div class="info-item-label">꼭짓점</div>
+          <div class="info-item-value vertex-val" id="info-vertex">—</div>
+        </div>
+        <div class="info-item">
+          <div class="info-item-label">대칭축</div>
+          <div class="info-item-value axis-val" id="info-axis">—</div>
+        </div>
+        <div class="info-item">
+          <div class="info-item-label">영점 (근)</div>
+          <div class="info-item-value zero-val" id="info-zeros">—</div>
+        </div>
+        <div class="info-item">
+          <div class="info-item-label">y절편</div>
+          <div class="info-item-value yint-val" id="info-yint">—</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="canvas-wrap" id="canvas-wrap">
+    <canvas id="graph"></canvas>
+    <div class="legend" id="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--vertex-color)"></div>꼭짓점</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--zero-color)"></div>영점</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--yint-color)"></div>y절편</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#999;width:18px;height:2px;border-radius:2px"></div>대칭축</div>
+    </div>
+    <div class="canvas-label" id="canvas-formula">f(x) = (1)x² + (0)x + (0)</div>
+  </div>
+</div>
+
+<footer>상호작용 1. 이차 함수의 표준형 및 특징 &nbsp;|&nbsp; 슬라이더나 숫자 입력으로 a, b, c 값을 조절하세요</footer>
+
+<script>
+(() => {
+  const canvas = document.getElementById('graph');
+  const wrap = document.getElementById('canvas-wrap');
+  const ctx = canvas.getContext('2d', { alpha: true });
+
+  // 정적 배경(격자/축) 캐싱용 오프스크린 캔버스
+  const bgCanvas = document.createElement('canvas');
+  const bgCtx = bgCanvas.getContext('2d', { alpha: true });
+
+  let mode = 'quad'; // 'quad' | 'lin'
+  let a = 1, b = 0, c = 0;
+
+  const RANGE = 5.5;
+  const PAD = { left: 52, right: 20, top: 20, bottom: 44 };
+
+  let W = 720, H = 620;      // CSS px 기준
+  let dpr = 1;               // 실제 픽셀 스케일
+  let plotW = 0, plotH = 0;
+  let raf = 0;
+  let bgDirty = true;
+
+  const els = {
+    tabQuad: document.getElementById('tab-quad'),
+    tabLin: document.getElementById('tab-lin'),
+    cardC: document.getElementById('card-c'),
+    cardB: document.getElementById('card-b'),
+    hintA: document.getElementById('a-hint'),
+    labelA: document.querySelector('#card-a .param-label'),
+    labelB: document.querySelector('#card-b .param-label'),
+    formulaText: document.getElementById('formula-text'),
+    canvasFormula: document.getElementById('canvas-formula'),
+
+    infoVertex: document.getElementById('info-vertex'),
+    infoAxis: document.getElementById('info-axis'),
+    infoZeros: document.getElementById('info-zeros'),
+    infoYint: document.getElementById('info-yint'),
+  };
+
+  function toScreen(xw, yw) {
+    const sx = PAD.left + (xw + RANGE) / (2 * RANGE) * plotW;
+    const sy = PAD.top + (RANGE - yw) / (2 * RANGE) * plotH;
+    return [sx, sy];
+  }
+
+  function fmt(n) {
+    if (isNaN(n) || !isFinite(n)) return '없음';
+    return n % 1 === 0 ? n.toFixed(0) : parseFloat(n.toFixed(2)).toString();
+  }
+
+  function scheduleDraw() {
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      draw();
+    });
+  }
+
+  // DPR(레티나) 스케일 적용: 글씨/선이 선명해짐
+  function resizeCanvasToWrap() {
+    const rect = wrap.getBoundingClientRect();
+    // 원하는 비율 유지: 원래 720x620 비율을 유지하되 너비에 맞춤
+    const cssW = Math.max(320, Math.floor(rect.width));
+    const cssH = Math.floor(cssW * (620 / 720));
+
+    const nextDpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1)); // 과도한 DPR은 제한
+    W = cssW; H = cssH; dpr = nextDpr;
+
+    canvas.style.width = cssW + 'px';
+    canvas.style.height = cssH + 'px';
+    canvas.width = Math.floor(cssW * dpr);
+    canvas.height = Math.floor(cssH * dpr);
+
+    bgCanvas.width = canvas.width;
+    bgCanvas.height = canvas.height;
+    bgDirty = true;
+
+    plotW = W - PAD.left - PAD.right;
+    plotH = H - PAD.top - PAD.bottom;
+
+    // “CSS px 좌표계로” 그리도록 변환
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    scheduleDraw();
+  }
+
+  function drawBackground() {
+    // 배경/격자/축은 값(a,b,c) 바뀌어도 동일 → 캐싱
+    bgCtx.clearRect(0, 0, W, H);
+
+    // Background
+    bgCtx.fillStyle = '#ffffff';
+    bgCtx.fillRect(0, 0, W, H);
+
+    // Grid (정수 그리드만: 과한 반복 제거)
+    for (let v = -5; v <= 5; v++) {
+      bgCtx.strokeStyle = '#e2e2e2';
+      bgCtx.lineWidth = 1;
+
+      const [sx] = toScreen(v, 0);
+      bgCtx.beginPath(); bgCtx.moveTo(sx, PAD.top); bgCtx.lineTo(sx, PAD.top + plotH); bgCtx.stroke();
+
+      const [, sy] = toScreen(0, v);
+      bgCtx.beginPath(); bgCtx.moveTo(PAD.left, sy); bgCtx.lineTo(PAD.left + plotW, sy); bgCtx.stroke();
+    }
+
+    // Axes
+    bgCtx.strokeStyle = '#222';
+    bgCtx.lineWidth = 2;
+    const [ox, oy] = toScreen(0, 0);
+
+    bgCtx.beginPath();
+    bgCtx.moveTo(PAD.left, oy);
+    bgCtx.lineTo(PAD.left + plotW + 10, oy);
+    bgCtx.stroke();
+
+    bgCtx.beginPath();
+    bgCtx.moveTo(ox, PAD.top + plotH);
+    bgCtx.lineTo(ox, PAD.top - 10);
+    bgCtx.stroke();
+
+    // Arrows
+    bgCtx.fillStyle = '#222';
+    bgCtx.beginPath();
+    bgCtx.moveTo(PAD.left + plotW + 10, oy);
+    bgCtx.lineTo(PAD.left + plotW + 2, oy - 5);
+    bgCtx.lineTo(PAD.left + plotW + 2, oy + 5);
+    bgCtx.fill();
+
+    bgCtx.beginPath();
+    bgCtx.moveTo(ox, PAD.top - 10);
+    bgCtx.lineTo(ox - 5, PAD.top - 2);
+    bgCtx.lineTo(ox + 5, PAD.top - 2);
+    bgCtx.fill();
+
+    // Axis labels
+    bgCtx.font = 'italic bold 15px STIX Two Math, serif';
+    bgCtx.fillStyle = '#111';
+    bgCtx.fillText('x', PAD.left + plotW + 14, oy + 5);
+    bgCtx.fillText('y', ox + 8, PAD.top - 12);
+
+    // Tick marks & numbers
+    bgCtx.font = '11px JetBrains Mono, monospace';
+    bgCtx.fillStyle = '#555';
+    bgCtx.strokeStyle = '#888';
+    bgCtx.lineWidth = 1;
+
+    bgCtx.textAlign = 'center';
+    bgCtx.textBaseline = 'top';
+    for (let v = -5; v <= 5; v++) {
+      if (v === 0) continue;
+      const [sx] = toScreen(v, 0);
+      bgCtx.beginPath();
+      bgCtx.moveTo(sx, oy - 4); bgCtx.lineTo(sx, oy + 4); bgCtx.stroke();
+      bgCtx.fillText(v, sx, oy + 7);
+    }
+
+    bgCtx.textAlign = 'right';
+    bgCtx.textBaseline = 'middle';
+    for (let v = -5; v <= 5; v++) {
+      if (v === 0) continue;
+      const [, sy] = toScreen(0, v);
+      bgCtx.beginPath();
+      bgCtx.moveTo(ox - 4, sy); bgCtx.lineTo(ox + 4, sy); bgCtx.stroke();
+      bgCtx.fillText(v, ox - 7, sy);
+    }
+
+    bgCtx.textAlign = 'right';
+    bgCtx.textBaseline = 'top';
+    bgCtx.fillText('0', ox - 4, oy + 4);
+
+    bgDirty = false;
+  }
+
+  function draw() {
+    if (bgDirty) drawBackground();
+
+    // 배경 레이어 복사
+    ctx.clearRect(0, 0, W, H);
+    ctx.drawImage(bgCanvas, 0, 0, bgCanvas.width / dpr, bgCanvas.height / dpr);
+
+    if (mode === 'quad') drawQuad();
+    else drawLin();
+  }
+
+  function drawQuad() {
+    const vx = (a !== 0) ? -b / (2 * a) : 0;
+    const vy = a * vx * vx + b * vx + c;
+    const disc = b * b - 4 * a * c;
+
+    // Axis of symmetry (dashed)
+    if (a !== 0) {
+      const [sx] = toScreen(vx, 0);
+      ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = '#aaa';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(sx, PAD.top);
+      ctx.lineTo(sx, PAD.top + plotH);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.font = '11px Noto Sans KR, sans-serif';
+      ctx.fillStyle = '#888';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillText('대칭축', sx, PAD.top + 4);
+    }
+
+    // Curve
+    ctx.strokeStyle = '#1a56c4';
+    ctx.lineWidth = 2.5;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+
+    let started = false;
+    const step = 1; // CSS px 기준 샘플링(이미 DPR 반영되어 선명)
+    for (let px = 0; px <= plotW; px += step) {
+      const xw = -RANGE + px / plotW * (2 * RANGE);
+      const yw = (a === 0) ? (b * xw + c) : (a * xw * xw + b * xw + c);
+      if (!isFinite(yw)) { started = false; continue; }
+      const [sx, sy] = toScreen(xw, yw);
+      if (!started) { ctx.moveTo(sx, sy); started = true; }
+      else ctx.lineTo(sx, sy);
+    }
+    ctx.stroke();
+
+    // Vertex
+    const [vsx, vsy] = toScreen(vx, vy);
+    ctx.beginPath();
+    ctx.arc(vsx, vsy, 7, 0, Math.PI * 2);
+    ctx.fillStyle = '#e03030';
+    ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.font = 'bold 11px Noto Sans KR';
+    ctx.fillStyle = '#e03030';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillText('꼭짓점', vsx, vsy - 8);
+
+    // Zeros
+    if (disc >= 0 && a !== 0) {
+      const x1 = (-b + Math.sqrt(disc)) / (2 * a);
+      const x2 = (-b - Math.sqrt(disc)) / (2 * a);
+      for (const xz of [x1, x2]) {
+        if (!isFinite(xz) || Math.abs(xz) > RANGE) continue;
+        const [zsx, zsy] = toScreen(xz, 0);
+        ctx.beginPath();
+        ctx.arc(zsx, zsy, 7, 0, Math.PI * 2);
+        ctx.fillStyle = '#7c3aed';
+        ctx.fill();
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.font = 'bold 11px Noto Sans KR';
+        ctx.fillStyle = '#7c3aed';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+        ctx.fillText('영점', zsx, zsy - 8);
+      }
+    }
+
+    // y-intercept
+    const [ysx, ysy] = toScreen(0, c);
+    ctx.beginPath();
+    ctx.arc(ysx, ysy, 7, 0, Math.PI * 2);
+    ctx.fillStyle = '#7c3aed';
+    ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.font = 'bold 11px Noto Sans KR';
+    ctx.fillStyle = '#7c3aed';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+    ctx.fillText('y절편', ysx + 10, ysy - 4);
+
+    // Update info
+    els.infoVertex.textContent = `(${fmt(vx)}, ${fmt(vy)})`;
+    els.infoAxis.textContent = `x = ${fmt(vx)}`;
+    els.infoYint.textContent = `(0, ${fmt(c)})`;
+
+    let zerosText = '';
+    if (a === 0) {
+      const x = -c / b;
+      zerosText = isFinite(x) ? `x = ${fmt(x)}` : '없음';
+    } else if (disc > 0) {
+      const rx1 = (-b + Math.sqrt(disc)) / (2 * a);
+      const rx2 = (-b - Math.sqrt(disc)) / (2 * a);
+      zerosText = `${fmt(rx1)}, ${fmt(rx2)}`;
+    } else if (disc === 0) {
+      zerosText = `x = ${fmt(-b / (2 * a))}`;
+    } else {
+      zerosText = '없음 (허근)';
+    }
+    els.infoZeros.textContent = zerosText;
+
+    // Formula displays
+    const signB = b >= 0 ? '+' : '−';
+    const signC = c >= 0 ? '+' : '−';
+    const absB = Math.abs(b), absC = Math.abs(c);
+    els.canvasFormula.textContent = `f(x) = (${fmt(a)})x² ${signB} (${fmt(absB)})x ${signC} (${fmt(absC)})`;
+    els.formulaText.textContent = `f(x) = ${fmt(a)}x² ${b>=0?'+':'−'} ${fmt(absB)}x ${c>=0?'+':'−'} ${fmt(absC)}`;
+  }
+
+  function drawLin() {
+    // y = ax + b
+    ctx.strokeStyle = '#1a56c4';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    const y1 = a * (-RANGE) + b;
+    const y2 = a * RANGE + b;
+    const [sx1, sy1] = toScreen(-RANGE, y1);
+    const [sx2, sy2] = toScreen(RANGE, y2);
+    ctx.moveTo(sx1, sy1);
+    ctx.lineTo(sx2, sy2);
+    ctx.stroke();
+
+    // y-intercept
+    const [ysx, ysy] = toScreen(0, b);
+    ctx.beginPath();
+    ctx.arc(ysx, ysy, 7, 0, Math.PI * 2);
+    ctx.fillStyle = '#7c3aed'; ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.font = 'bold 11px Noto Sans KR';
+    ctx.fillStyle = '#7c3aed';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+    ctx.fillText('y절편', ysx + 10, ysy - 4);
+
+    // x-intercept
+    if (a !== 0) {
+      const xz = -b / a;
+      if (Math.abs(xz) <= RANGE) {
+        const [zsx, zsy] = toScreen(xz, 0);
+        ctx.beginPath();
+        ctx.arc(zsx, zsy, 7, 0, Math.PI * 2);
+        ctx.fillStyle = '#7c3aed'; ctx.fill();
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.font = 'bold 11px Noto Sans KR';
+        ctx.fillStyle = '#7c3aed';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+        ctx.fillText('영점', zsx, zsy - 8);
+      }
+    }
+
+    els.infoVertex.textContent = '—';
+    els.infoAxis.textContent = '—';
+    els.infoYint.textContent = `(0, ${fmt(b)})`;
+    els.infoZeros.textContent = a !== 0 ? `x = ${fmt(-b / a)}` : '없음';
+
+    const signB = b >= 0 ? '+' : '−';
+    els.canvasFormula.textContent = `f(x) = (${fmt(a)})x ${signB} (${fmt(Math.abs(b))})`;
+    els.formulaText.textContent = `f(x) = ${fmt(a)}x ${b >= 0 ? '+' : '−'} ${fmt(Math.abs(b))}`;
+  }
+
+  function updateSliderGradient(el) {
+    const min = parseFloat(el.min), max = parseFloat(el.max), val = parseFloat(el.value);
+    const pct = ((val - min) / (max - min) * 100).toFixed(1) + '%';
+    el.style.setProperty('--pct', pct);
+  }
+
+  function syncParam(param, value) {
+    const v = Math.max(-5, Math.min(5, parseFloat(value) || 0));
+    if (param === 'a') a = v;
+    if (param === 'b') b = v;
+    if (param === 'c') c = v;
+
+    document.getElementById(`${param}-slider`).value = v;
+    document.getElementById(`${param}-num`).value = v;
+    document.getElementById(`${param}-display`).textContent = fmt(v);
+    updateSliderGradient(document.getElementById(`${param}-slider`));
+
+    scheduleDraw();
+  }
+
+  function setMode(m) {
+    mode = m;
+    els.tabQuad.classList.toggle('active', m === 'quad');
+    els.tabLin.classList.toggle('active', m === 'lin');
+
+    if (m === 'quad') {
+      els.cardC.style.display = '';
+      els.labelA.innerHTML = '<span>a</span> = <span id="a-display">' + fmt(a) + '</span>';
+      els.labelB.innerHTML = '<span>b</span> = <span id="b-display">' + fmt(b) + '</span>';
+      els.hintA.textContent = '포물선의 방향과 폭을 결정합니다.';
+    } else {
+      els.cardC.style.display = 'none';
+      els.labelA.innerHTML = '<span>a</span> = <span id="a-display">' + fmt(a) + '</span>';
+      els.labelB.innerHTML = '<span>b</span> = <span id="b-display">' + fmt(b) + '</span>';
+      els.hintA.textContent = '직선의 기울기를 결정합니다.';
+    }
+
+    scheduleDraw();
+  }
+
+  // 이벤트 연결
+  els.tabQuad.addEventListener('click', () => setMode('quad'));
+  els.tabLin.addEventListener('click', () => setMode('lin'));
+
+  ['a', 'b', 'c'].forEach(p => {
+    const slider = document.getElementById(`${p}-slider`);
+    const num = document.getElementById(`${p}-num`);
+    slider.addEventListener('input', () => syncParam(p, slider.value));
+    num.addEventListener('input', () => syncParam(p, num.value));
+    updateSliderGradient(slider);
+  });
+
+  // 래퍼 크기 변경 대응 (반응형)
+  const ro = new ResizeObserver(() => resizeCanvasToWrap());
+  ro.observe(wrap);
+
+  // 첫 렌더
+  resizeCanvasToWrap();
+  scheduleDraw();
+})();
+</script>
+</body>
+</html>
